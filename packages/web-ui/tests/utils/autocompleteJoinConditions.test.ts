@@ -1,5 +1,9 @@
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
-import {clearAutocompleteCache, registerSqlAutocomplete} from '@/utils/autocomplete';
+import {
+    clearAutocompleteCache,
+    FOREIGN_KEY_WAIT_MS,
+    registerSqlAutocomplete,
+} from '@/utils/autocomplete';
 import {analyzeSqlContext} from '@/utils/sqlContext';
 import {parseTablesFromQuery} from '@/utils/sqlAnalysis';
 import type {TableInfo} from '@/contexts/DatabaseContext';
@@ -767,6 +771,22 @@ describe('join conditions from foreign keys', () => {
                 const later = await harness.request(sql);
                 expect(conditions(later.suggestions)).toEqual(['c.id = o.customer_id']);
                 expect(later.incomplete).toBeUndefined();
+            });
+
+            it('waits for the driver up to the limit and no longer', async () => {
+                const harness = createHarness({foreignKeyDelayMs: 10_000});
+                const first = start(harness);
+                await vi.advanceTimersByTimeAsync(FOREIGN_KEY_WAIT_MS - 1);
+                expect(first.result).toBeUndefined();
+                await vi.advanceTimersByTimeAsync(1);
+                expect(first.result).toBeDefined();
+            });
+
+            it('returns at once when the driver answers within the limit', async () => {
+                const harness = createHarness({foreignKeyDelayMs: FOREIGN_KEY_WAIT_MS - 50});
+                const first = start(harness);
+                await vi.advanceTimersByTimeAsync(FOREIGN_KEY_WAIT_MS - 50);
+                expect(conditions(first.result!.suggestions)).toEqual(['c.id = o.customer_id']);
             });
 
             it('does not hold the list back for a plugin driver either', async () => {
