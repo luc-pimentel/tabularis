@@ -1,5 +1,6 @@
 import {SlotAnchor} from '@/components/ui/SlotAnchor';
 import {useState, useEffect, useRef, useCallback, useMemo} from 'react';
+import {clearAutocompleteCache} from '@/utils/autocomplete';
 import {copyTextToClipboard} from '@/utils/clipboard';
 import {useNavigate} from 'react-router-dom';
 import {useTranslation} from 'react-i18next';
@@ -322,6 +323,16 @@ export const ExplorerSidebar = ({
         activeCapabilities ?? activeDriver,
     );
     const [schemaVersion, setSchemaVersion] = useState(0);
+    // A bump says the schema changed here (a key, an index or a column created
+    // or dropped): completion must not go on serving the columns and foreign
+    // keys it cached before. Only a new version clears, not mounting and not
+    // the explorer moving to another connection.
+    const clearedSchemaVersion = useRef(schemaVersion);
+    useEffect(() => {
+        if (clearedSchemaVersion.current === schemaVersion) return;
+        clearedSchemaVersion.current = schemaVersion;
+        if (activeConnectionId) clearAutocompleteCache(activeConnectionId);
+    }, [schemaVersion, activeConnectionId]);
     const sidebarBodyRef = useRef<HTMLDivElement>(null);
     const [schemaErrorExpanded, setSchemaErrorExpanded] = useState(false);
     const {copied: schemaErrorCopied, copy: copySchemaError} = useCopyFeedback(1500);

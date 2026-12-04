@@ -446,6 +446,9 @@ export const DatabaseProvider = ({children}: {children: ReactNode}) => {
     const refreshTables = async (targetConnectionId?: string) => {
         const connId = targetConnectionId ?? activeConnectionId;
         if (!connId) return;
+        // A reload says the schema may have changed: completion reads its
+        // columns and foreign keys again instead of serving what it cached.
+        clearAutocompleteCache(connId);
         updateConnectionData(connId, {isLoadingTables: true});
         try {
             const result = await client.call('get_tables', {connectionId: connId});
@@ -594,6 +597,7 @@ export const DatabaseProvider = ({children}: {children: ReactNode}) => {
             const currentData = connectionDataMap[connId];
             if (!currentData) return;
 
+            clearAutocompleteCache(connId);
             updateSchemaData(connId, schema, {isLoading: true});
 
             try {
@@ -765,6 +769,7 @@ export const DatabaseProvider = ({children}: {children: ReactNode}) => {
             const currentData = connectionDataMap[connId];
             if (!currentData) return;
 
+            clearAutocompleteCache(connId);
             updateConnectionData(connId, {
                 databaseDataMap: {
                     ...currentData.databaseDataMap,
@@ -1034,6 +1039,7 @@ export const DatabaseProvider = ({children}: {children: ReactNode}) => {
             const currentData = connectionDataMap[connId];
             if (!currentData) return;
 
+            clearAutocompleteCache(connId);
             updateNestedDatabaseData(connId, database, (nested) => ({
                 schemaDataMap: {
                     ...nested.schemaDataMap,
